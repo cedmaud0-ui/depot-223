@@ -11,6 +11,13 @@ Il contient tout : agents, services, saisie du mois, calcul de la paie, bulletin
 imprimables, export Excel et sauvegarde. Les données restent dans votre navigateur :
 pensez à « Télécharger une sauvegarde » de temps en temps (onglet Sauvegarde).
 
+## 📊 Version Excel : `gestion-paie.xlsx`
+
+Un classeur Excel qui calcule la paie **tout seul, avec des formules** :
+remplissez les cases jaunes (agents, heures sup, absences, primes) et tout se met à jour.
+Feuilles : Mode d'emploi, Paramètres (taux), Agents, Paie du mois, Bulletin (choisir un
+matricule), Masse salariale (avec graphique).
+
 ## Version Python (pour apprendre le code)
 
 Il faut Python 3.9 ou plus récent. Le menu dans le terminal fonctionne sans rien
