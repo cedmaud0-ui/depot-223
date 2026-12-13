@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block contenu %}
+<div class="titre-page">
+  <h1>Tableau de bord — {{ periode | periode_lisible }}</h1>
+  {# Formulaire GET : change simplement la période dans l'adresse #}
+  <form method="get" class="en-ligne">
+    <input type="month" name="periode" value="{{ periode }}">
+    <button>Afficher</button>
+  </form>
+</div>
+
+{% if nb_agents == 0 %}
+  <div class="carte vide">
+    <p>Aucun agent n'est encore enregistré.</p>
+    <form method="post" action="{{ url_for('demo') }}">
+      <button class="principal">Charger des données de démonstration</button>
+    </form>
+    <p>ou <a href="{{ url_for('agents') }}">ajouter vos propres agents</a>.</p>
+  </div>
+{% else %}
+  <div class="indicateurs">
+    <div class="indicateur"><span>Agents actifs</span><strong>{{ nb_agents }}</strong></div>
+    <div class="indicateur"><span>Masse salariale brute</span><strong>{{ totaux.brut | euros }}</strong></div>
+    <div class="indicateur"><span>Total net versé</span><strong>{{ totaux.net | euros }}</strong></div>
+    <div class="indicateur"><span>Coût total employeur</span><strong>{{ totaux.cout | euros }}</strong></div>
+  </div>
+
+  <section class="carte">
+    <div class="titre-section">
+      <h2>Masse salariale par service</h2>
+      {% if masse %}
+        <a class="bouton" href="{{ url_for('export', periode=periode) }}">⬇ Exporter en Excel</a>
+      {% endif %}
+    </div>
+    {% if masse %}
+      <table>
+        <thead><tr><th>Service</th><th class="nombre">Bulletins</th><th class="nombre">Total brut</th>
+          <th class="nombre">Total net</th><th class="nombre">Coût employeur</th></tr></thead>
+        <tbody>
+        {% for m in masse %}
+          <tr><td>{{ m.service }}</td><td class="nombre">{{ m.effectif }}</td>
+            <td class="nombre">{{ m.total_brut | euros }}</td><td class="nombre">{{ m.total_net | euros }}</td>
+            <td class="nombre">{{ m.total_cout | euros }}</td></tr>
+        {% endfor %}
+        </tbody>
+        <tfoot><tr><td>Total</td><td class="nombre">{{ totaux.bulletins }}</td>
+          <td class="nombre">{{ totaux.brut | euros }}</td><td class="nombre">{{ totaux.net | euros }}</td>
+          <td class="nombre">{{ totaux.cout | euros }}</td></tr></tfoot>
+      </table>
+    {% else %}
+      <p>La paie de {{ periode | periode_lisible }} n'a pas encore été calculée.</p>
+      <form method="post" action="{{ url_for('lancer_paie', periode=periode) }}">
+        <button class="principal">Lancer la paie de {{ periode | periode_lisible }}</button>
+      </form>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

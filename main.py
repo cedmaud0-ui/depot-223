@@ -220,6 +220,21 @@ def action_historique(conn):
         print(f"{b['periode']:<9} {euros(b['brut']):>14} {euros(b['impot']):>12} {euros(b['net_a_payer']):>14}")
 
 
+def action_export_excel(conn):
+    # On importe ici (et pas en haut du fichier) : ainsi le reste du menu
+    # fonctionne même si la bibliothèque openpyxl n'est pas installée.
+    try:
+        from admin_paie import export_excel
+    except ImportError:
+        print("⚠ Il faut installer openpyxl :  pip install -r requirements.txt")
+        return
+    periode = demander_periode()
+    if not db.lister_bulletins(conn, periode=periode):
+        print("Aucun bulletin pour cette période. Lancez d'abord la paie du mois (option 8).")
+        return
+    print(f"✔ Fichier Excel créé : {export_excel.exporter_fichier(conn, periode)}")
+
+
 def action_demo(conn):
     db.charger_demo(conn)
     print("✔ 3 services et 5 agents fictifs ajoutés.")
@@ -239,6 +254,7 @@ MENU = {
     "10": ("Historique des bulletins d'un agent", action_historique),
     "11": ("Voir le barème des cotisations", lambda conn: print(description_bareme())),
     "12": ("Charger des données de démonstration", action_demo),
+    "13": ("Exporter la paie du mois en Excel", action_export_excel),
 }
 
 

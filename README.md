@@ -3,9 +3,47 @@
 Petit logiciel en **Python** pour gérer le personnel d'une administration
 (services, agents) et calculer la **paie** (bulletins, cotisations, impôt, masse salariale).
 
-Aucune installation n'est nécessaire : il faut seulement Python 3.9 ou plus récent.
+Il faut Python 3.9 ou plus récent. Le menu dans le terminal fonctionne sans rien
+installer ; l'**interface web** et l'**export Excel** ont besoin de deux bibliothèques.
 
-## Lancer le programme
+## Installation (pour le site web et Excel)
+
+```bash
+python3 -m venv .venv                 # crée un « environnement virtuel » (un dossier isolé)
+source .venv/bin/activate             # l'active  (Windows : .venv\Scripts\activate)
+pip install -r requirements.txt       # installe Flask (site web) et openpyxl (Excel)
+```
+
+L'environnement virtuel évite de mélanger ces bibliothèques avec celles du système.
+Pensez à refaire `source .venv/bin/activate` à chaque nouveau terminal.
+
+## Interface web
+
+```bash
+python3 web.py
+```
+
+Puis ouvrez **http://127.0.0.1:5000** dans votre navigateur. Pages disponibles :
+- **Tableau de bord** : chiffres clés et masse salariale par service du mois choisi
+- **Agents** : liste, ajout d'un agent ou d'un service ; cliquez sur un nom pour sa fiche
+  (modification, heures sup / absences / primes du mois, historique, départ)
+- **Paie** : calcul de la paie de tous les agents, accès à chaque bulletin
+- **Bulletin** : fiche de paie détaillée, avec un bouton « Imprimer / PDF »
+- **⬇ Exporter en Excel** : télécharge `paie_AAAA-MM.xlsx`
+
+Le site n'est accessible que depuis votre ordinateur (adresse 127.0.0.1). Pour l'arrêter : `Ctrl + C`.
+
+## Export Excel
+
+Le fichier contient 3 feuilles :
+1. **Journal de paie** : une ligne par agent (brut, cotisations, impôt, net, coût employeur)
+   et une ligne TOTAL calculée avec des formules Excel `=SOMME(...)`
+2. **Masse salariale** : totaux par service
+3. **Agents** : la liste du personnel
+
+Depuis le terminal : option **13** du menu. Depuis le site : bouton « Exporter en Excel ».
+
+## Menu dans le terminal
 
 ```bash
 python3 main.py
@@ -51,19 +89,27 @@ Les cotisations patronales ne changent pas le salaire de l'agent mais donnent le
 
 ```
 main.py                 Menu dans le terminal (questions / affichages)
+web.py                  Site web (Flask) : une fonction par page
+templates/              Pages HTML (gabarits Jinja)
+static/style.css        Apparence du site
 admin_paie/
     paie.py             Règles de calcul (fonctions pures, faciles à tester)
     database.py         Lecture / écriture dans la base SQLite
-    bulletin.py         Mise en forme du bulletin de paie
+    bulletin.py         Mise en forme du bulletin de paie (texte)
+    export_excel.py     Création du fichier Excel
 tests/
-    test_paie.py        Tests automatiques
+    test_paie.py        Tests des calculs et de la base
+    test_web_excel.py   Tests du site et de l'export Excel
 ```
 
 Séparer « affichage », « calcul » et « données » permet de modifier une partie
-sans casser les autres (par exemple, remplacer plus tard le menu par un site web).
+sans casser les autres : le menu du terminal et le site web utilisent exactement
+les mêmes calculs (`paie.py`) et les mêmes données (`database.py`).
 
 ## Lancer les tests
 
 ```bash
 python3 -m unittest -v
 ```
+
+Sans Flask / openpyxl installés, les tests du site et d'Excel sont simplement « sautés ».

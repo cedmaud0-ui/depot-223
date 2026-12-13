@@ -294,8 +294,13 @@ def lancer_paie_mensuelle(conn, periode):
 
 
 def lister_bulletins(conn, periode=None, employe_id=None):
-    requete = """SELECT b.*, e.matricule, e.nom, e.prenom
-                 FROM bulletins b JOIN employes e ON e.id = b.employe_id WHERE 1 = 1"""
+    # « WHERE 1 = 1 » est toujours vrai : c'est une astuce pour pouvoir ajouter
+    # ensuite des filtres avec « AND ... » sans se demander si c'est le premier.
+    requete = """SELECT b.*, e.matricule, e.nom, e.prenom, e.poste, s.nom AS service
+                 FROM bulletins b
+                 JOIN employes e ON e.id = b.employe_id
+                 LEFT JOIN services s ON s.id = e.service_id
+                 WHERE 1 = 1"""
     parametres = []
     if periode:
         requete += " AND b.periode = ?"

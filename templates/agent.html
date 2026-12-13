@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block titre %}{{ e.prenom }} {{ e.nom }}{% endblock %}
+{% block contenu %}
+<div class="titre-page">
+  <h1>{{ e.prenom }} {{ e.nom }} <small>({{ e.matricule }})</small></h1>
+  {% if not e.actif %}<span class="etiquette">Parti(e)</span>{% endif %}
+</div>
+
+<div class="deux-colonnes">
+  <section class="carte">
+    <h2>Fiche</h2>
+    <p>Embauché(e) le {{ e.date_embauche }}</p>
+    <form method="post" class="formulaire">
+      <label>Poste <input name="poste" value="{{ e.poste }}" required></label>
+      <label>Service
+        <select name="service_id">
+          {% for s in services %}
+            <option value="{{ s.id }}" {{ 'selected' if s.id == e.service_id }}>{{ s.nom }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Salaire mensuel brut (€) <input name="salaire_base" value="{{ e.salaire_base }}" inputmode="decimal" required></label>
+      <label>Taux d'impôt (%) <input name="taux_impot" value="{{ (e.taux_impot * 100) | round(2) }}" inputmode="decimal"></label>
+      <button class="principal">Enregistrer</button>
+    </form>
+    {% if e.actif %}
+      {# onsubmit="return confirm(...)" affiche une fenêtre de confirmation avant d'envoyer #}
+      <form method="post" action="{{ url_for('depart_agent', employe_id=e.id) }}"
+            onsubmit="return confirm('Confirmer le départ de cet agent ?')">
+        <button class="danger">Enregistrer le départ</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="carte">
+    <div class="titre-section">
+      <h2>Éléments du mois</h2>
+      <form method="get" class="en-ligne">
+        <input type="month" name="periode" value="{{ periode }}"><button>Changer</button>
+      </form>
+    </div>
+    <form method="post" action="{{ url_for('saisir_variables', employe_id=e.id, periode=periode) }}" class="formulaire">
+      <label>Heures supplémentaires <input name="heures_sup" value="{{ variables.heures_sup }}" inputmode="decimal"></label>
+      <label>Jours d'absence non payés <input name="jours_absence" value="{{ variables.jours_absence }}" inputmode="decimal"></label>
+      <label>Primes exceptionnelles (€) <input name="primes" value="{{ variables.primes }}" inputmode="decimal"></label>
+      <button class="principal">Enregistrer pour {{ periode | periode_lisible }}</button>
+    </form>
+    <p><a class="bouton" href="{{ url_for('bulletin', employe_id=e.id, periode=periode) }}">Voir le bulletin de {{ periode | periode_lisible }}</a></p>
+  </section>
+</div>
+
+<section class="carte">
+  <h2>Historique des bulletins</h2>
+  {% if bulletins %}
+    <table>
+      <thead><tr><th>Période</th><th class="nombre">Brut</th><th class="nombre">Impôt</th><th class="nombre">Net à payer</th><th></th></tr></thead>
+      <tbody>
+      {% for b in bulletins %}
+        <tr><td>{{ b.periode | periode_lisible }}</td><td class="nombre">{{ b.brut | euros }}</td>
+          <td class="nombre">{{ b.impot | euros }}</td><td class="nombre">{{ b.net_a_payer | euros }}</td>
+          <td><a href="{{ url_for('bulletin', employe_id=e.id, periode=b.periode) }}">Voir</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Aucun bulletin calculé.</p>
+  {% endif %}
+</section>
+{% endblock %}

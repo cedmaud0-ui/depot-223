@@ -1,0 +1,81 @@
+/* Feuille de style : elle décrit l'APPARENCE des pages (couleurs, marges, tailles).
+   Les variables (--nom) évitent de répéter les mêmes couleurs partout. */
+:root {
+  --bleu: #1f4e78;
+  --bleu-clair: #e8f0f8;
+  --gris: #6b7280;
+  --bordure: #e5e7eb;
+  --fond: #f6f7f9;
+  --vert: #e6f4ea;
+  --rouge: #b42318;
+  --rouge-clair: #fdecea;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--fond); color: #111827; }
+a { color: var(--bleu); }
+
+.entete { display: flex; align-items: center; gap: 2rem; padding: 0.8rem 2rem; background: var(--bleu); }
+.entete a { color: white; text-decoration: none; }
+.logo { font-weight: 700; font-size: 1.1rem; }
+nav { display: flex; gap: 0.5rem; }
+nav a { padding: 0.4rem 0.8rem; border-radius: 6px; opacity: 0.85; }
+nav a.actif, nav a:hover { background: rgba(255, 255, 255, 0.15); opacity: 1; }
+
+main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+footer { text-align: center; color: var(--gris); font-size: 0.8rem; padding: 2rem; }
+
+.titre-page, .titre-section { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+h1 { margin: 0; font-size: 1.5rem; }
+h1 small { color: var(--gris); font-weight: 400; }
+h2 { margin: 0 0 1rem; font-size: 1.1rem; }
+
+.carte { background: white; border: 1px solid var(--bordure); border-radius: 10px; padding: 1.25rem; margin-bottom: 1.25rem; }
+.carte.vide { text-align: center; }
+.deux-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; }
+.deux-colonnes .carte { margin-bottom: 0; }
+.deux-colonnes + .carte, .carte + .deux-colonnes { margin-top: 1.25rem; }
+
+.indicateurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.indicateur { background: white; border: 1px solid var(--bordure); border-radius: 10px; padding: 1rem; }
+.indicateur span { display: block; color: var(--gris); font-size: 0.85rem; }
+.indicateur strong { font-size: 1.4rem; }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+th, td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--bordure); text-align: left; }
+th { background: var(--bleu-clair); font-weight: 600; }
+tfoot td, .sous-total td { font-weight: 700; }
+.nombre { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.formulaire { display: grid; gap: 0.7rem; }
+.formulaire label { display: grid; gap: 0.25rem; font-size: 0.9rem; color: #374151; }
+.en-ligne { display: flex; gap: 0.5rem; align-items: center; }
+input, select { padding: 0.5rem; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; }
+
+button, .bouton { display: inline-block; padding: 0.5rem 1rem; border: 1px solid var(--bleu); border-radius: 6px;
+  background: white; color: var(--bleu); font: inherit; cursor: pointer; text-decoration: none; }
+button.principal { background: var(--bleu); color: white; }
+button.danger { border-color: var(--rouge); color: var(--rouge); margin-top: 1rem; }
+button:hover, .bouton:hover { filter: brightness(0.95); }
+
+.message { padding: 0.8rem 1rem; border-radius: 8px; margin-bottom: 1rem; }
+.message.succes { background: var(--vert); }
+.message.erreur { background: var(--rouge-clair); color: var(--rouge); }
+.etiquette { background: var(--rouge-clair); color: var(--rouge); padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem; }
+
+/* Bulletin de paie */
+.bulletin header { text-align: center; border-bottom: 2px solid var(--bleu); margin-bottom: 1rem; }
+.identite { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.4rem 1rem; margin-bottom: 1rem; }
+.identite span { display: block; color: var(--gris); font-size: 0.8rem; }
+.rubrique td { background: var(--fond); font-weight: 600; }
+.net td { background: var(--bleu); color: white; font-size: 1.1rem; }
+details { margin-top: 1rem; }
+summary { cursor: pointer; color: var(--gris); margin-bottom: 0.5rem; }
+
+/* À l'impression, on cache le menu et les boutons. */
+@media print {
+  .entete, footer, .pas-impression { display: none; }
+  body { background: white; }
+  .carte { border: none; }
+  details { display: block; }
+}

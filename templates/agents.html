@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titre %}Agents{% endblock %}
+{% block contenu %}
+<div class="titre-page"><h1>Agents</h1></div>
+
+<section class="carte">
+  <h2>Personnel en poste ({{ employes | length }})</h2>
+  {% if employes %}
+    <table>
+      <thead><tr><th>Matricule</th><th>Nom</th><th>Poste</th><th>Service</th>
+        <th>Embauche</th><th class="nombre">Salaire de base</th></tr></thead>
+      <tbody>
+      {% for e in employes %}
+        <tr>
+          <td>{{ e.matricule }}</td>
+          <td><a href="{{ url_for('fiche_agent', employe_id=e.id) }}">{{ e.nom }} {{ e.prenom }}</a></td>
+          <td>{{ e.poste }}</td><td>{{ e.service or '-' }}</td><td>{{ e.date_embauche }}</td>
+          <td class="nombre">{{ e.salaire_base | euros }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Aucun agent pour l'instant.</p>
+  {% endif %}
+</section>
+
+<div class="deux-colonnes">
+  <section class="carte">
+    <h2>Ajouter un agent</h2>
+    {% if services %}
+      <form method="post" action="{{ url_for('ajouter_agent') }}" class="formulaire">
+        <label>Matricule <input name="matricule" required></label>
+        <label>Nom <input name="nom" required></label>
+        <label>Prénom <input name="prenom" required></label>
+        <label>Poste <input name="poste" required></label>
+        <label>Service
+          <select name="service_id">
+            {% for s in services %}<option value="{{ s.id }}">{{ s.nom }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Date d'embauche <input type="date" name="date_embauche" value="{{ aujourdhui }}" required></label>
+        <label>Salaire mensuel brut (€) <input name="salaire_base" inputmode="decimal" required></label>
+        <label>Taux d'impôt (%) <input name="taux_impot" inputmode="decimal" value="0"></label>
+        <button class="principal">Ajouter</button>
+      </form>
+    {% else %}
+      <p>Créez d'abord un service (à droite).</p>
+    {% endif %}
+  </section>
+
+  <section class="carte">
+    <h2>Services</h2>
+    <ul>{% for s in services %}<li>{{ s.nom }}</li>{% else %}<li>Aucun service.</li>{% endfor %}</ul>
+    <form method="post" action="{{ url_for('ajouter_service') }}" class="en-ligne">
+      <input name="nom" placeholder="Nom du nouveau service" required>
+      <button>Créer</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
