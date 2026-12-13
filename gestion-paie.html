@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion du personnel et paie</title>
+<meta name="claude:search" content="Application de gestion du personnel d'une administration avec calcul de la paie. On y ajoute des services et des agents, on saisit heures supplémentaires, absences et primes, puis on calcule les bulletins de paie et la masse salariale. Tableaux sur fond bleu nuit, bulletin détaillé imprimable et export Excel du journal de paie, comme un petit logiciel de paie ou de RH.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<!--
+  ==========================================================================
+  GESTION DU PERSONNEL ET PAIE — fichier unique, prêt à l'emploi
+  ==========================================================================
+  Comment l'utiliser : double-cliquez sur ce fichier, il s'ouvre dans votre
+  navigateur (Chrome, Edge, Firefox, Safari). Rien à installer.
+
+  Où sont les données ? Dans la mémoire de votre navigateur (« localStorage »),
+  sur cet ordinateur. Pensez à faire de temps en temps « Télécharger une
+  sauvegarde » (onglet Sauvegarde) pour garder une copie.
+
+  Ce fichier contient 3 parties :
+    1. <style>  : l'apparence (couleurs, tailles, mise en page)
+    2. <body>   : la structure de la page (en-tête, onglets)
+    3. <script> : le programme (calculs de paie, enregistrement, Excel)
+  ==========================================================================
+-->
+<style>
+:root{
+  color-scheme:light dark;
+  --sea:#0a2540;            /* fond bleu nuit */
+  --sky:#8fd3ff;            /* bleu ciel : liens, onglet actif */
+  --pink:#ff5c8a;           /* accent : net à payer */
+  --card:light-dark(#ffffff,#102f50);
+  --ink:light-dark(#0a2540,#e6f0fa);
+  --muted:light-dark(#5b6b80,#9fb3c8);
+  --line:light-dark(#e3e8ef,#24476d);
+  --field:light-dark(#ffffff,#0c2a48);
+  --soft:light-dark(#f2f6fa,#0d2946);
+  --bad:light-dark(#b42318,#ff9b8f);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--sea);color:#fff;font:16px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+
+/* --- En-tête --- */
+header{padding:28px 0 0}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0}
+.periode{display:flex;align-items:center;gap:10px;color:var(--sky)}
+.periode input{background:transparent;color:#fff;border:1px solid #2e5680}
+nav{display:flex;gap:4px;margin-top:22px;overflow-x:auto;border-bottom:1px solid #1f4569}
+nav a{flex:none;padding:12px 16px;color:#c9dcef;text-decoration:none;border-bottom:3px solid transparent;font-weight:600}
+nav a[aria-current=page]{color:#fff;border-color:var(--sky)}
+.bandeau{margin:14px 0 0;color:var(--muted);font-size:14px;color:#9fb3c8}
+
+/* --- Contenu --- */
+main{padding:24px 0 40px}
+section[data-vue]{display:none}
+section[data-vue].on{display:block}
+.chiffres{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:1px;background:#1f4569;border:1px solid #1f4569;margin-bottom:24px}
+.chiffre{background:var(--sea);padding:18px 20px}
+.chiffre span{display:block;color:#9fb3c8;font-size:14px}
+.chiffre b{display:block;font-weight:300;font-size:clamp(26px,3.4vw,38px);line-height:1.15;color:#fff}
+.chiffre.cle b{color:var(--pink)}
+.carte{background:var(--card);color:var(--ink);border-radius:6px;padding:22px;margin-bottom:20px}
+.carte h2{margin:0 0 14px;font-size:20px}
+.ligne{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.ligne h2{margin:0}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}
+.grille .carte{margin:0}
+.muted{color:var(--muted)}
+.vide{text-align:center;padding:40px 20px}
+.vide p{margin:0 0 16px}
+
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:14px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:700;border-bottom:0}
+tbody tr.clic{cursor:pointer}
+tbody tr.clic:hover{background:var(--soft)}
+.scroll{overflow-x:auto}
+
+form.champs{display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:4px;padding:10px;min-height:44px;width:100%}
+.periode input{width:auto}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.deux{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+button{font:inherit;font-weight:600;min-height:44px;padding:10px 18px;border-radius:4px;border:1px solid currentColor;background:transparent;color:var(--ink);cursor:pointer}
+button.p{background:var(--sea);border-color:var(--sea);color:#fff}
+:root:not([data-theme=light]) button.p{background:light-dark(var(--sea),var(--sky));border-color:light-dark(var(--sea),var(--sky));color:light-dark(#fff,var(--sea))}
+button.x{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+
+/* --- Fenêtre (fiche agent, bulletin) --- */
+#volet{position:fixed;inset:0;background:rgba(5,18,32,.7);display:none;overflow-y:auto;padding:24px 12px;z-index:10}
+#volet.on{display:block}
+#volet .carte{max-width:900px;margin:0 auto}
+.fermer{float:right}
+.ident{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px 20px;margin:16px 0}
+.ident span{display:block;font-size:13px;color:var(--muted)}
+.bul thead th{background:var(--soft)}
+.bul .st td{font-weight:700}
+.bul .rub td{font-weight:600;background:var(--soft)}
+.bul .net td{background:var(--sea);color:#fff;font-size:19px;font-weight:700;border:0}
+.bul .net td:last-child{color:var(--pink)}
+.entete-bul{text-align:center;border-bottom:2px solid var(--ink);padding-bottom:10px}
+.entete-bul h2{margin:0;font-size:26px}
+details{margin-top:16px}
+summary{cursor:pointer;color:var(--muted);min-height:44px;display:flex;align-items:center}
+
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:var(--sea);padding:12px 18px;border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.3);font-weight:600;display:none;z-index:20;max-width:calc(100% - 24px)}
+#toast.err{background:#fff0ee;color:#b42318}
+#chargement{position:fixed;inset:0;background:var(--sea);display:none;align-items:center;justify-content:center;font-size:20px;z-index:30}
+.etapes{counter-reset:e;list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.etapes li{display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:start}
+.etapes li::before{counter-increment:e;content:counter(e);width:30px;height:30px;border-radius:50%;background:var(--sea);color:#fff;display:grid;place-items:center;font-weight:700}
+footer{color:#7f98b3;font-size:13px;padding:0 0 30px}
+
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.stack tfoot tr{border:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* À l'impression : on n'imprime que le bulletin */
+@media print{
+  body{background:#fff;color:#000}
+  header,main,footer,.noprint{display:none!important}
+  #volet{position:static;display:block;background:none;padding:0;overflow:visible}
+  #volet .carte{max-width:none;padding:0;background:#fff;color:#000}
+  .bul .net td{background:#eee;color:#000}
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Gestion du personnel et paie</h1>
+      <label class="periode">Mois de paie <input type="month" id="periode"></label>
+    </div>
+    <nav id="onglets">
+      <a href="#tableau">Tableau de bord</a>
+      <a href="#agents">Agents</a>
+      <a href="#paie">Paie du mois</a>
+      <a href="#bareme">Barème</a>
+      <a href="#sauvegarde">Sauvegarde</a>
+    </nav>
+    <p class="bandeau" id="stockage"></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section data-vue="tableau" id="v-tableau"></section>
+  <section data-vue="agents" id="v-agents"></section>
+  <section data-vue="paie" id="v-paie"></section>
+  <section data-vue="bareme" id="v-bareme"></section>
+  <section data-vue="sauvegarde" id="v-sauvegarde"></section>
+</main>
+
+<footer class="wrap">Taux de cotisation simplifiés, donnés à titre d'exemple : outil d'apprentissage, pas un logiciel de paie officiel.</footer>
+
+<div id="volet" role="dialog" aria-modal="true"></div>
+<div id="toast" role="status"></div>
+<div id="chargement">Ouverture de vos données…</div>
+
+<script>
+{
+// ===========================================================================
+// 1. RÈGLES DE PAIE (mêmes règles que la version Python du projet)
+// ===========================================================================
+const HEURES_MOIS = 151.67;       // 35 h x 52 semaines / 12 mois
+const JOURS_MOIS = 21.67;         // jours travaillés moyens dans un mois
+const MAJORATION_HS = 1.25;       // heure sup payée 125 %
+const ANC_MIN = 3, ANC_PAR_AN = 0.01, ANC_MAX = 0.15; // prime d'ancienneté
+const ASSIETTE_CSG = 0.9825;      // CSG/CRDS calculée sur 98,25 % du brut
+const NON_DEDUCTIBLE = "CSG/CRDS non déductible";
+
+// [libellé, taux, assiette]  (assiette "csg" = 98,25 % du brut)
+const COTIS_SAL = [
+  ["Assurance vieillesse", 0.069, "brut"],
+  ["Retraite complémentaire", 0.0401, "brut"],
+  ["CSG déductible", 0.068, "csg"],
+  [NON_DEDUCTIBLE, 0.029, "csg"],
+];
+const COTIS_PAT = [
+  ["Assurance maladie", 0.07, "brut"],
+  ["Assurance vieillesse", 0.1045, "brut"],
+  ["Allocations familiales", 0.0345, "brut"],
+  ["Assurance chômage", 0.0405, "brut"],
+  ["Retraite complémentaire", 0.0601, "brut"],
+];
+
+// Arrondi au centime « comme à l'école » (56,985 -> 56,99).
+// toFixed(9) gomme les petites imprécisions des nombres à virgule de l'ordinateur.
+function ar(x){
+  const n = Number(x.toFixed(9));
+  return (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-6) / 100;
+}
+
+// Années complètes d'ancienneté au 1er jour du mois de paie.
+function anciennete(dateEmbauche, periode){
+  const [ae, me, je] = dateEmbauche.split("-").map(Number);
+  const [ap, mp] = periode.split("-").map(Number);
+  let ans = ap - ae;
+  if (mp < me || (mp === me && 1 < je)) ans--;   // anniversaire pas encore passé
+  return Math.max(ans, 0);
+}
+
+function cotisations(brut, bareme){
+  const lignes = bareme.map(([libelle, taux, assiette]) => {
+    const base = ar(assiette === "csg" ? brut * ASSIETTE_CSG : brut);
+    return {libelle, base, taux, montant: ar(base * taux)};
+  });
+  return {lignes, total: ar(lignes.reduce((s, l) => s + l.montant, 0))};
+}
+
+// Calcul complet d'un bulletin (mêmes étapes qu'une vraie fiche de paie).
+function calculerPaie(emp, periode, v){
+  const base = emp.salaireBase;
+  const ans = anciennete(emp.dateEmbauche, periode);
+  const primeAnc = ans < ANC_MIN ? 0 : ar(base * Math.min(ans * ANC_PAR_AN, ANC_MAX));
+  const montantHS = ar(base / HEURES_MOIS * v.hs * MAJORATION_HS);
+  const retenue = ar(base / JOURS_MOIS * v.abs);
+  const brut = ar(Math.max(base + primeAnc + v.primes + montantHS - retenue, 0));       // 1. brut
+  const sal = cotisations(brut, COTIS_SAL), pat = cotisations(brut, COTIS_PAT);         // 2. cotisations
+  const netAvant = ar(brut - sal.total);
+  const nonDed = sal.lignes.filter(l => l.libelle === NON_DEDUCTIBLE).reduce((s, l) => s + l.montant, 0);
+  const netImposable = ar(netAvant + nonDed);                                           // 3. impôt
+  const impot = ar(netImposable * emp.tauxImpot);
+  return {
+    salaireBase: ar(base), ans, primeAnc, primes: ar(v.primes), montantHS, retenue, brut,
+    sal: sal.lignes, pat: pat.lignes, totSal: sal.total, totPat: pat.total,
+    netAvant, netImposable, impot, net: ar(netAvant - impot),                           // 4. net à payer
+    cout: ar(brut + pat.total),
+  };
+}
+
+// ===========================================================================
+// 2. DONNÉES : un seul objet « etat » qui contient tout
+// ===========================================================================
+const CLE = "gestion-paie-v1";
+const vide = () => ({v: 1, seq: 1, services: [], employes: [], variables: {}, bulletins: {}});
+let etat = vide();
+let mode = "local";          // "local" = ce navigateur ; "compte" = compte Claude
+let docEnLigne = null;       // document de sauvegarde en ligne (si disponible)
+let telechargeur = null;     // outil de téléchargement de Claude (si disponible)
+const dansClaude = typeof window.claude?.use === "function";
+const dansCadre = window.self !== window.top;
+
+function lireLocal(){
+  try { const t = localStorage.getItem(CLE); return t ? JSON.parse(t) : null; }
+  catch { return null; }
+}
+let enCours = null, enAttente = false;
+function sauver(){
+  try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch {}
+  if (mode !== "compte") return;
+  // Une seule écriture à la fois : si une est en cours, on refera la dernière version après.
+  if (enCours){ enAttente = true; return; }
+  const copie = JSON.parse(JSON.stringify(etat));
+  enCours = docEnLigne.set(copie)
+    .catch(() => message("La sauvegarde en ligne a échoué. Réessayez ou téléchargez une sauvegarde.", true))
+    .finally(() => { enCours = null; if (enAttente){ enAttente = false; sauver(); } });
+}
+
+const cle = (empId, periode) => `e${empId}_${periode}`;
+const nouvelId = () => etat.seq++;
+const service = id => etat.services.find(s => s.id === id);
+const employe = id => etat.employes.find(e => e.id === id);
+const actifs = () => etat.employes.filter(e => e.actif).sort((a, b) => (a.nom + a.prenom).localeCompare(b.nom + b.prenom, "fr"));
+const variables = (id, p) => etat.variables[cle(id, p)] || {hs: 0, abs: 0, primes: 0};
+const bulletinsDu = p => Object.values(etat.bulletins).filter(b => b.periode === p).sort((a, b) => (a.nom + a.prenom).localeCompare(b.nom + b.prenom, "fr"));
+
+function calculerEtGarder(empId, p){
+  const e = employe(empId);
+  const r = calculerPaie(e, p, variables(empId, p));
+  // On garde une « photo » de l'agent au moment du calcul (le bulletin ne change plus ensuite).
+  etat.bulletins[cle(empId, p)] = {
+    empId, periode: p, matricule: e.matricule, nom: e.nom, prenom: e.prenom, poste: e.poste,
+    service: service(e.serviceId)?.nom || "-", dateEmbauche: e.dateEmbauche, tauxImpot: e.tauxImpot,
+    r, calculeLe: new Date().toISOString(),
+  };
+  return etat.bulletins[cle(empId, p)];
+}
+
+function chargerDemo(){
+  const rh = nouvelId(), fin = nouvelId(), tech = nouvelId();
+  etat.services.push({id: rh, nom: "Ressources humaines"}, {id: fin, nom: "Finances"}, {id: tech, nom: "Services techniques"});
+  [["A001","MARTIN","Claire","Directrice des RH",rh,"2012-03-01",3800,0.08],
+   ["A002","BERNARD","Louis","Gestionnaire paie",rh,"2020-09-15",2300,0.03],
+   ["A003","DUBOIS","Sarah","Comptable",fin,"2018-01-08",2600,0.045],
+   ["A004","PETIT","Karim","Agent technique",tech,"2024-05-02",1850,0],
+   ["A005","MOREAU","Julie","Technicienne",tech,"2016-11-21",2200,0.02]]
+  .forEach(([matricule, nom, prenom, poste, serviceId, dateEmbauche, salaireBase, tauxImpot]) =>
+    etat.employes.push({id: nouvelId(), matricule, nom, prenom, poste, serviceId, dateEmbauche, salaireBase, tauxImpot, actif: true}));
+}
+
+// ===========================================================================
+// 3. OUTILS D'AFFICHAGE
+// ===========================================================================
+const $ = s => document.querySelector(s);
+// esc() protège l'affichage : un nom contenant « < » ne peut pas casser la page.
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const fmtEuro = new Intl.NumberFormat("fr-FR", {style: "currency", currency: "EUR"});
+const eur = n => fmtEuro.format(n);
+const pct = t => (t * 100).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " %";
+const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const moisLisible = p => { const [a, m] = p.split("-"); return `${MOIS[+m - 1]} ${a}`; };
+const pad = n => String(n).padStart(2, "0");
+const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+let periode = aujourdhui().slice(0, 7);
+
+// Lit un nombre saisi (accepte « 12,5 »). Lève une erreur claire sinon.
+function nombre(texte, nom){
+  const t = String(texte ?? "").trim().replace(/\s/g, "").replace(",", ".");
+  if (t === "") return 0;
+  const n = Number(t);
+  if (!Number.isFinite(n)) throw new Error(`« ${texte} » n'est pas un nombre valide (${nom}).`);
+  if (n < 0) throw new Error(`${nom} : le nombre ne peut pas être négatif.`);
+  return n;
+}
+
+let minuterie;
+function message(texte, erreur = false){
+  const t = $("#toast");
+  t.textContent = texte;
+  t.className = erreur ? "err" : "";
+  t.style.display = "block";
+  clearTimeout(minuterie);
+  minuterie = setTimeout(() => t.style.display = "none", erreur ? 6000 : 3500);
+}
+
+// ===========================================================================
+// 4. LES ÉCRANS
+// ===========================================================================
+function vueTableau(){
+  const bs = bulletinsDu(periode);
+  const nb = actifs().length;
+  if (!etat.employes.length){
+    return `<div class="carte vide">
+      <h2>Bienvenue</h2>
+      <p class="muted">Aucun agent n'est encore enregistré.</p>
+      <div class="actions" style="justify-content:center">
+        <button class="p" data-act="demo">Essayer avec des données d'exemple</button>
+        <button data-act="aller" data-vue="agents">Ajouter mes agents</button>
+      </div></div>`;
+  }
+  const tot = k => bs.reduce((s, b) => s + b.r[k], 0);
+  const parService = {};
+  for (const b of bs){
+    const g = parService[b.service] ||= {n: 0, brut: 0, net: 0, cout: 0};
+    g.n++; g.brut += b.r.brut; g.net += b.r.net; g.cout += b.r.cout;
+  }
+  const lignes = Object.entries(parService).sort(([a], [b]) => a.localeCompare(b, "fr"));
+  return `
+    <div class="chiffres">
+      <div class="chiffre"><span>Agents en poste</span><b>${nb}</b></div>
+      <div class="chiffre"><span>Masse salariale brute</span><b>${eur(tot("brut"))}</b></div>
+      <div class="chiffre cle"><span>Total net versé</span><b>${eur(tot("net"))}</b></div>
+      <div class="chiffre"><span>Coût total employeur</span><b>${eur(tot("cout"))}</b></div>
+    </div>
+    <div class="carte">
+      <div class="ligne"><h2>Masse salariale par service — ${moisLisible(periode)}</h2>
+        ${bs.length ? `<button data-act="excel">Exporter en Excel</button>` : ""}</div>
+      ${bs.length ? `<div class="scroll"><table class="stack">
+        <thead><tr><th>Service</th><th class="n">Bulletins</th><th class="n">Total brut</th><th class="n">Total net</th><th class="n">Coût employeur</th></tr></thead>
+        <tbody>${lignes.map(([s, g]) => `<tr><td>${esc(s)}</td><td class="n">${g.n}</td><td class="n">${eur(g.brut)}</td><td class="n">${eur(g.net)}</td><td class="n">${eur(g.cout)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td>Total</td><td class="n">${bs.length}</td><td class="n">${eur(tot("brut"))}</td><td class="n">${eur(tot("net"))}</td><td class="n">${eur(tot("cout"))}</td></tr></tfoot>
+      </table></div>`
+      : `<p class="muted">La paie de ${moisLisible(periode)} n'a pas encore été calculée.</p>
+         <button class="p" data-act="lancer">Lancer la paie de ${moisLisible(periode)}</button>`}
+    </div>`;
+}
+
+function optionsServices(choisi){
+  return etat.services.map(s => `<option value="${s.id}" ${s.id === choisi ? "selected" : ""}>${esc(s.nom)}</option>`).join("");
+}
+
+function vueAgents(){
+  const liste = actifs();
+  const partis = etat.employes.filter(e => !e.actif);
+  return `
+    <div class="carte">
+      <h2>Personnel en poste (${liste.length})</h2>
+      ${liste.length ? `<p class="muted">Cliquez sur un agent pour ouvrir sa fiche.</p>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Matricule</th><th>Nom</th><th>Poste</th><th>Service</th><th class="n">Salaire de base</th></tr></thead>
+        <tbody>${liste.map(e => `<tr class="clic" data-act="fiche" data-id="${e.id}" tabindex="0">
+          <td>${esc(e.matricule)}</td><td><b>${esc(e.nom)}</b> ${esc(e.prenom)}</td><td>${esc(e.poste)}</td>
+          <td>${esc(service(e.serviceId)?.nom || "-")}</td><td class="n">${eur(e.salaireBase)}</td></tr>`).join("")}</tbody>
+      </table></div>` : `<p class="muted">Aucun agent pour l'instant.</p>`}
+      ${partis.length ? `<details><summary>Agents partis (${partis.length})</summary>
+        <table><tbody>${partis.map(e => `<tr class="clic" data-act="fiche" data-id="${e.id}" tabindex="0"><td>${esc(e.matricule)}</td><td>${esc(e.nom)} ${esc(e.prenom)}</td><td>${esc(e.poste)}</td></tr>`).join("")}</tbody></table>
+      </details>` : ""}
+    </div>
+    <div class="grille">
+      <div class="carte">
+        <h2>Ajouter un agent</h2>
+        ${etat.services.length ? `<form class="champs" id="f-agent">
+          <div class="deux">
+            <label>Matricule <input name="matricule" required></label>
+            <label>Service <select name="serviceId">${optionsServices()}</select></label>
+          </div>
+          <div class="deux">
+            <label>Nom <input name="nom" required autocomplete="off"></label>
+            <label>Prénom <input name="prenom" required autocomplete="off"></label>
+          </div>
+          <label>Poste <input name="poste" required></label>
+          <div class="deux">
+            <label>Date d'embauche <input type="date" name="dateEmbauche" value="${aujourdhui()}" required></label>
+            <label>Salaire mensuel brut (€) <input name="salaireBase" inputmode="decimal" required placeholder="ex : 2100"></label>
+          </div>
+          <label>Taux de prélèvement à la source (%) <input name="tauxImpot" inputmode="decimal" value="0"></label>
+          <button class="p">Ajouter l'agent</button>
+        </form>` : `<p class="muted">Créez d'abord un service (à côté).</p>`}
+      </div>
+      <div class="carte">
+        <h2>Services</h2>
+        ${etat.services.length ? `<ul>${etat.services.map(s => `<li>${esc(s.nom)}</li>`).join("")}</ul>` : `<p class="muted">Aucun service.</p>`}
+        <form class="champs" id="f-service">
+          <label>Nouveau service <input name="nom" required placeholder="ex : État civil"></label>
+          <button>Créer le service</button>
+        </form>
+      </div>
+    </div>`;
+}
+
+function vuePaie(){
+  const bs = bulletinsDu(periode);
+  const t = k => eur(bs.reduce((s, b) => s + b.r[k], 0));
+  return `<div class="carte">
+    <div class="ligne"><h2>Paie de ${moisLisible(periode)}</h2>
+      <div class="actions">
+        <button class="p" data-act="lancer" ${actifs().length ? "" : "disabled"}>${bs.length ? "Recalculer" : "Lancer"} la paie de tous les agents</button>
+        ${bs.length ? `<button data-act="excel">Exporter en Excel</button>` : ""}
+      </div></div>
+    ${bs.length ? `<p class="muted">Recalculez après avoir modifié un salaire, des heures sup, absences ou primes.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Agent</th><th>Service</th><th class="n">Brut</th><th class="n">Cotisations</th><th class="n">Impôt</th><th class="n">Net à payer</th><th class="n">Coût employeur</th><th></th></tr></thead>
+      <tbody>${bs.map(b => `<tr><td><b>${esc(b.nom)}</b> ${esc(b.prenom)}</td><td>${esc(b.service)}</td>
+        <td class="n">${eur(b.r.brut)}</td><td class="n">${eur(b.r.totSal)}</td><td class="n">${eur(b.r.impot)}</td>
+        <td class="n"><b>${eur(b.r.net)}</b></td><td class="n">${eur(b.r.cout)}</td>
+        <td><button data-act="voir" data-cle="${cle(b.empId, b.periode)}">Bulletin</button></td></tr>`).join("")}</tbody>
+      <tfoot><tr><td colspan="2">Total</td><td class="n">${t("brut")}</td><td class="n">${t("totSal")}</td><td class="n">${t("impot")}</td><td class="n">${t("net")}</td><td class="n">${t("cout")}</td><td></td></tr></tfoot>
+    </table></div>` : `<p class="muted">${actifs().length ? "Aucun bulletin pour ce mois : cliquez sur « Lancer la paie »." : "Ajoutez d'abord des agents."}</p>`}
+  </div>`;
+}
+
+function vueBareme(){
+  const tab = (b) => `<table><tbody>${b.map(([l, t, a]) => `<tr><td>${esc(l)}</td><td class="n">${pct(t)}</td><td class="muted">${a === "csg" ? "sur 98,25 % du brut" : "sur le brut"}</td></tr>`).join("")}</tbody></table>`;
+  return `<div class="grille">
+    <div class="carte"><h2>Comment est calculée la paie</h2>
+      <ol class="etapes">
+        <li><div><b>Salaire brut</b> = salaire de base + prime d'ancienneté + primes + heures sup − absences</div></li>
+        <li><div><b>Net avant impôt</b> = brut − cotisations salariales</div></li>
+        <li><div><b>Net imposable</b> = net avant impôt + CSG/CRDS non déductible</div></li>
+        <li><div><b>Impôt</b> = net imposable × taux personnel de l'agent</div></li>
+        <li><div><b>Net à payer</b> = net avant impôt − impôt</div></li>
+      </ol>
+      <p class="muted">Ancienneté : 1 % du salaire de base par année dès 3 ans, plafonné à 15 %.<br>
+      Heure sup : salaire ÷ 151,67 h × 125 %. Jour d'absence : salaire ÷ 21,67 jours.</p>
+    </div>
+    <div class="carte"><h2>Cotisations salariales</h2>${tab(COTIS_SAL)}
+      <h2 style="margin-top:20px">Cotisations employeur</h2>${tab(COTIS_PAT)}
+      <p class="muted">Taux simplifiés, donnés à titre d'exemple.</p></div>
+  </div>`;
+}
+
+function vueSauvegarde(){
+  return `<div class="grille">
+    <div class="carte"><h2>Où sont vos données ?</h2>
+      <p>${mode === "compte"
+        ? "Dans votre compte Claude : vous les retrouvez en rouvrant cette page, sur n'importe quel appareil."
+        : "Dans ce navigateur, sur cet ordinateur. Si vous videz l'historique du navigateur ou changez d'ordinateur, elles ne suivent pas : téléchargez régulièrement une sauvegarde."}</p>
+      <div class="actions"><button class="p" data-act="exporter-json">Télécharger une sauvegarde (.json)</button></div>
+    </div>
+    <div class="carte"><h2>Restaurer une sauvegarde</h2>
+      <p class="muted">Remplace toutes les données actuelles par celles du fichier choisi.</p>
+      <label>Fichier de sauvegarde <input type="file" id="f-restaurer" accept=".json,application/json"></label>
+      <h2 style="margin-top:24px">Tout effacer</h2>
+      <button class="x" data-act="effacer">Effacer toutes les données</button>
+    </div>
+  </div>`;
+}
+
+// --- Fenêtre : fiche d'un agent ---
+function ficheAgent(id){
+  const e = employe(id);
+  const v = variables(id, periode);
+  const hist = Object.values(etat.bulletins).filter(b => b.empId === id).sort((a, b) => b.periode.localeCompare(a.periode));
+  ouvrirVolet(`<div class="carte">
+    <button class="fermer" data-act="fermer">Fermer</button>
+    <h2>${esc(e.prenom)} ${esc(e.nom)} <span class="muted">· ${esc(e.matricule)}${e.actif ? "" : " · parti(e)"}</span></h2>
+    <p class="muted">Embauché(e) le ${esc(e.dateEmbauche)} · ${anciennete(e.dateEmbauche, periode)} an(s) d'ancienneté en ${moisLisible(periode)}</p>
+    <div class="grille">
+      <form class="champs" id="f-modif" data-id="${id}">
+        <h3>Fiche</h3>
+        <label>Poste <input name="poste" value="${esc(e.poste)}" required></label>
+        <label>Service <select name="serviceId">${optionsServices(e.serviceId)}</select></label>
+        <div class="deux">
+          <label>Salaire de base (€) <input name="salaireBase" value="${e.salaireBase}" inputmode="decimal" required></label>
+          <label>Taux d'impôt (%) <input name="tauxImpot" value="${ar(e.tauxImpot * 100)}" inputmode="decimal"></label>
+        </div>
+        <button class="p">Enregistrer la fiche</button>
+      </form>
+      <form class="champs" id="f-variables" data-id="${id}">
+        <h3>Éléments de ${moisLisible(periode)}</h3>
+        <label>Heures supplémentaires <input name="hs" value="${v.hs}" inputmode="decimal"></label>
+        <label>Jours d'absence non payés <input name="abs" value="${v.abs}" inputmode="decimal"></label>
+        <label>Primes exceptionnelles (€) <input name="primes" value="${v.primes}" inputmode="decimal"></label>
+        <button class="p">Enregistrer le mois</button>
+      </form>
+    </div>
+    <div class="actions" style="margin-top:20px">
+      <button data-act="bulletin" data-id="${id}">Voir le bulletin de ${moisLisible(periode)}</button>
+      ${e.actif ? `<button class="x" data-act="depart" data-id="${id}">Enregistrer le départ</button>` : ""}
+    </div>
+    <h3 style="margin-top:24px">Historique des bulletins</h3>
+    ${hist.length ? `<table class="stack"><thead><tr><th>Mois</th><th class="n">Brut</th><th class="n">Impôt</th><th class="n">Net à payer</th><th></th></tr></thead>
+      <tbody>${hist.map(b => `<tr><td>${moisLisible(b.periode)}</td><td class="n">${eur(b.r.brut)}</td><td class="n">${eur(b.r.impot)}</td><td class="n">${eur(b.r.net)}</td>
+      <td><button data-act="voir" data-cle="${cle(b.empId, b.periode)}">Voir</button></td></tr>`).join("")}</tbody></table>`
+      : `<p class="muted">Aucun bulletin calculé.</p>`}
+  </div>`);
+}
+
+// --- Fenêtre : bulletin de paie ---
+function afficherBulletin(b){
+  const r = b.r;
+  const l = (lib, m, base = "", taux = "") => `<tr><td>${lib}</td><td class="n">${base}</td><td class="n">${taux}</td><td class="n">${m}</td></tr>`;
+  ouvrirVolet(`<div class="carte">
+    <div class="actions noprint" style="justify-content:space-between;margin-bottom:16px">
+      <button data-act="retour-fiche" data-id="${b.empId}">← Fiche de l'agent</button>
+      <div class="actions">
+        ${dansCadre ? "" : `<button data-act="imprimer">Imprimer / PDF</button>`}
+        <button data-act="fermer">Fermer</button>
+      </div>
+    </div>
+    <div class="entete-bul"><h2>Bulletin de paie</h2><div>Période : <b>${moisLisible(b.periode)}</b></div></div>
+    <div class="ident">
+      <div><span>Agent</span>${esc(b.prenom)} ${esc(b.nom)} — matricule ${esc(b.matricule)}</div>
+      <div><span>Poste</span>${esc(b.poste)}</div>
+      <div><span>Service</span>${esc(b.service)}</div>
+      <div><span>Date d'embauche</span>${esc(b.dateEmbauche)}</div>
+    </div>
+    <div class="scroll"><table class="bul">
+      <thead><tr><th>Libellé</th><th class="n">Base</th><th class="n">Taux</th><th class="n">Montant</th></tr></thead>
+      <tbody>
+        ${l("Salaire de base", eur(r.salaireBase))}
+        ${r.primeAnc ? l(`Prime d'ancienneté (${r.ans} ans)`, eur(r.primeAnc)) : ""}
+        ${r.primes ? l("Primes", eur(r.primes)) : ""}
+        ${r.montantHS ? l("Heures supplémentaires (125 %)", eur(r.montantHS)) : ""}
+        ${r.retenue ? l("Retenue pour absence", eur(-r.retenue)) : ""}
+        <tr class="st"><td colspan="3">Salaire brut</td><td class="n">${eur(r.brut)}</td></tr>
+        <tr class="rub"><td colspan="4">Cotisations salariales</td></tr>
+        ${r.sal.map(c => l(esc(c.libelle), eur(-c.montant), eur(c.base), pct(c.taux))).join("")}
+        <tr class="st"><td colspan="3">Net avant impôt</td><td class="n">${eur(r.netAvant)}</td></tr>
+        ${l("Impôt prélevé à la source", eur(-r.impot), eur(r.netImposable), pct(b.tauxImpot))}
+      </tbody>
+      <tfoot><tr class="net"><td colspan="3">Net à payer</td><td class="n">${eur(r.net)}</td></tr></tfoot>
+    </table></div>
+    <details><summary>Part employeur (pour information) — coût total : ${eur(r.cout)}</summary>
+      <table class="bul"><tbody>
+        ${r.pat.map(c => l(esc(c.libelle), eur(c.montant), eur(c.base), pct(c.taux))).join("")}
+        <tr class="st"><td colspan="3">Total cotisations employeur</td><td class="n">${eur(r.totPat)}</td></tr>
+      </tbody></table></details>
+    <p class="muted" style="font-size:13px">Calculé le ${new Date(b.calculeLe).toLocaleString("fr-FR")} · taux simplifiés, document sans valeur légale.</p>
+  </div>`);
+}
+
+let dernierFocus = null;
+function ouvrirVolet(html){
+  const v = $("#volet");
+  if (!v.classList.contains("on")) dernierFocus = document.activeElement;
+  v.innerHTML = html;
+  v.classList.add("on");
+  v.scrollTop = 0;
+  v.querySelector("button")?.focus();
+}
+function fermerVolet(){
+  $("#volet").classList.remove("on");
+  $("#volet").innerHTML = "";
+  dernierFocus?.focus?.();
+}
+
+// Affiche l'onglet demandé dans l'adresse (#agents, #paie…).
+const VUES = {tableau: vueTableau, agents: vueAgents, paie: vuePaie, bareme: vueBareme, sauvegarde: vueSauvegarde};
+function vueCourante(){ const h = location.hash.slice(1); return VUES[h] ? h : "tableau"; }
+function afficher(){
+  const nom = vueCourante();
+  for (const s of document.querySelectorAll("section[data-vue]")) s.classList.toggle("on", s.dataset.vue === nom);
+  for (const a of document.querySelectorAll("#onglets a")){
+    if (a.getAttribute("href") === "#" + nom) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  $("#v-" + nom).innerHTML = VUES[nom]();
+  $("#stockage").textContent = mode === "compte"
+    ? "Vos données sont enregistrées dans votre compte Claude."
+    : "Vos données sont enregistrées dans ce navigateur. Pensez à télécharger une sauvegarde (onglet Sauvegarde).";
+}
+
+// ===========================================================================
+// 5. EXPORT EXCEL (.xlsx) — fabriqué ici même, sans bibliothèque
+// ===========================================================================
+// Un fichier .xlsx est en réalité un dossier compressé (zip) de fichiers XML.
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = d => { let c = 0xFFFFFFFF; for (const b of d) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+
+function zip(fichiers){                       // fichiers : [[nom, texte], ...]
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  for (const [nom, texte] of fichiers){
+    const n = enc.encode(nom), d = enc.encode(texte), crc = crc32(d);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,0,2],[12,0x21,2],[14,crc,4],[18,d.length,4],[22,d.length,4],[26,n.length,2],[28,0,2]]
+      .forEach(([o, v, t]) => t === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,0,2],[14,0x21,2],[16,crc,4],[20,d.length,4],[24,d.length,4],[28,n.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,offset,4]]
+      .forEach(([o, v, t]) => t === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    parts.push(new Uint8Array(h.buffer), n, d);
+    central.push(new Uint8Array(c.buffer), n);
+    offset += 30 + n.length + d.length;
+  }
+  const taille = central.reduce((s, p) => s + p.length, 0);
+  const fin = new DataView(new ArrayBuffer(22));
+  [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,fichiers.length,2],[10,fichiers.length,2],[12,taille,4],[16,offset,4],[20,0,2]]
+    .forEach(([o, v, t]) => t === 4 ? fin.setUint32(o, v, true) : fin.setUint16(o, v, true));
+  const tout = [...parts, ...central, new Uint8Array(fin.buffer)];
+  const out = new Uint8Array(tout.reduce((s, p) => s + p.length, 0));
+  let i = 0; for (const p of tout){ out.set(p, i); i += p.length; }
+  return out;
+}
+
+const colonne = n => { let s = ""; while (n > 0){ const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+const xml = v => String(v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+
+// Une feuille : {nom, entetes, lignes, euros:[n° de colonnes], pct:[...], total:true/false, note}
+// Styles : 1 en-tête, 2 euros, 3 euros en gras (total), 4 pourcentage, 5 texte gras, 6 italique
+function feuilleXML(f){
+  const cellule = (v, r, c, s) => {
+    const ref = colonne(c) + r, st = s ? ` s="${s}"` : "";
+    if (v && typeof v === "object") return `<c r="${ref}"${st}><f>${xml(v.f)}</f></c>`;     // formule
+    if (typeof v === "number") return `<c r="${ref}"${st}><v>${v}</v></c>`;
+    return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xml(v ?? "")}</t></is></c>`;
+  };
+  const rows = [`<row r="1" ht="30" customHeight="1">${f.entetes.map((e, i) => cellule(e, 1, i + 1, 1)).join("")}</row>`];
+  f.lignes.forEach((l, j) => rows.push(`<row r="${j + 2}">${l.map((v, i) =>
+    cellule(v, j + 2, i + 1, f.euros.includes(i + 1) ? 2 : (f.pct || []).includes(i + 1) ? 4 : 0)).join("")}</row>`));
+  let der = f.lignes.length + 1;
+  if (f.total && f.lignes.length){
+    const r = der + 1, cells = [cellule("TOTAL", r, 1, 5)];
+    for (let c = 2; c <= f.entetes.length; c++)
+      cells.push(f.euros.includes(c) ? cellule({f: `SUM(${colonne(c)}2:${colonne(c)}${der})`}, r, c, 3) : cellule("", r, c, 5));
+    rows.push(`<row r="${r}">${cells.join("")}</row>`);
+    der = r;
+  }
+  if (f.note) rows.push(`<row r="${der + 2}">${cellule(f.note, der + 2, 1, 6)}</row>`);
+  const largeurs = f.entetes.map((e, i) => Math.min(40, Math.max(14, ...[e, ...f.lignes.map(l => l[i])].map(v => String(v ?? "").length + 4))));
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${largeurs.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.join("")}</sheetData>${f.lignes.length ? `<autoFilter ref="A1:${colonne(f.entetes.length)}${f.lignes.length + 1}"/>` : ""}</worksheet>`;
+}
+
+function classeurExcel(feuilles){
+  const M = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="${M}"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;"/></numFmts>
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0A2540"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top style="thin"><color auto="1"/></top><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/><xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return zip([
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${feuilles.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+    ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${M}" xmlns:r="${R}"><sheets>${feuilles.map((f, i) => `<sheet name="${xml(f.nom)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${feuilles.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${feuilles.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", styles],
+    ...feuilles.map((f, i) => [`xl/worksheets/sheet${i + 1}.xml`, feuilleXML(f)]),
+  ]);
+}
+
+function exporterExcel(){
+  const bs = bulletinsDu(periode);
+  const parService = {};
+  for (const b of bs){ const g = parService[b.service] ||= [b.service, 0, 0, 0, 0]; g[1]++; g[2] += b.r.brut; g[3] += b.r.net; g[4] += b.r.cout; }
+  const donnees = classeurExcel([
+    {nom: "Journal de paie", euros: [6,7,8,9,10,11,12], total: true,
+     note: `Paie de ${moisLisible(periode)} — taux simplifiés, document sans valeur légale.`,
+     entetes: ["Matricule","Nom","Prénom","Service","Poste","Salaire brut","Cotisations salariales","Net imposable","Impôt (PAS)","Net à payer","Cotisations patronales","Coût employeur"],
+     lignes: bs.map(b => [b.matricule, b.nom, b.prenom, b.service, b.poste, b.r.brut, b.r.totSal, b.r.netImposable, b.r.impot, b.r.net, b.r.totPat, b.r.cout])},
+    {nom: "Masse salariale", euros: [3,4,5], total: true,
+     entetes: ["Service","Effectif","Total brut","Total net à payer","Coût total employeur"],
+     lignes: Object.values(parService).sort((a, b) => a[0].localeCompare(b[0], "fr")).map(g => [g[0], g[1], ar(g[2]), ar(g[3]), ar(g[4])])},
+    {nom: "Agents", euros: [7], pct: [8], total: false,
+     entetes: ["Matricule","Nom","Prénom","Poste","Service","Date d'embauche","Salaire de base","Taux d'impôt"],
+     lignes: actifs().map(e => [e.matricule, e.nom, e.prenom, e.poste, service(e.serviceId)?.nom || "-", e.dateEmbauche, e.salaireBase, e.tauxImpot])},
+  ]);
+  telecharger(`paie_${periode}.xlsx`, donnees, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+
+async function telecharger(nom, donnees, type){
+  if (telechargeur){
+    try { await telechargeur.save({filename: nom, data: new Blob([donnees])}); message(`Fichier ${nom} enregistré.`); }
+    catch (e){ if (e?.code !== "declined") message("Le téléchargement n'a pas pu se faire ici.", true); }
+    return;
+  }
+  if (dansCadre){ message("Le téléchargement n'est pas disponible dans cet affichage. Ouvrez le fichier HTML directement.", true); return; }
+  const url = URL.createObjectURL(new Blob([donnees], {type}));
+  const a = document.createElement("a");
+  a.href = url; a.download = nom;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  message(`Fichier ${nom} téléchargé.`);
+}
+
+// ===========================================================================
+// 6. RÉACTIONS AUX CLICS ET AUX FORMULAIRES
+// ===========================================================================
+let confirmation = null;   // pour les actions qui demandent un 2e clic de confirmation
+function demanderConfirmation(bouton, texte){
+  if (confirmation === bouton){ confirmation = null; return true; }
+  confirmation = bouton;
+  bouton.dataset.texte = bouton.textContent;
+  bouton.textContent = texte;
+  setTimeout(() => { if (confirmation === bouton){ confirmation = null; bouton.textContent = bouton.dataset.texte; } }, 4000);
+  return false;
+}
+
+function lancerPaie(){
+  const liste = actifs();
+  liste.forEach(e => calculerEtGarder(e.id, periode));
+  sauver();
+  message(`Paie de ${moisLisible(periode)} calculée : ${liste.length} bulletin(s).`);
+  afficher();
+}
+
+const ACTIONS = {
+  demo(){ if (etat.employes.length) return; chargerDemo(); sauver(); message("Données d'exemple chargées : 3 services et 5 agents fictifs."); afficher(); },
+  aller(b){ location.hash = b.dataset.vue; },
+  lancer: lancerPaie,
+  excel: exporterExcel,
+  fiche(b){ ficheAgent(+b.dataset.id); },
+  "retour-fiche"(b){ ficheAgent(+b.dataset.id); },
+  fermer: fermerVolet,
+  imprimer(){ window.print(); },
+  voir(b){ const bul = etat.bulletins[b.dataset.cle]; if (bul) afficherBulletin(bul); },
+  bulletin(b){ const bul = calculerEtGarder(+b.dataset.id, periode); sauver(); afficher(); afficherBulletin(bul); },
+  depart(b){
+    if (!demanderConfirmation(b, "Cliquez encore pour confirmer le départ")) return;
+    const e = employe(+b.dataset.id); e.actif = false; sauver();
+    message(`${e.prenom} ${e.nom} est marqué(e) comme parti(e). Ses bulletins sont conservés.`);
+    fermerVolet(); afficher();
+  },
+  "exporter-json"(){ telecharger(`sauvegarde_paie_${aujourdhui()}.json`, JSON.stringify(etat, null, 1), "application/json"); },
+  effacer(b){
+    if (!demanderConfirmation(b, "Cliquez encore pour TOUT effacer")) return;
+    etat = vide(); sauver(); message("Toutes les données ont été effacées."); afficher();
+  },
+};
+
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act]");
+  if (!b) { if (ev.target.id === "volet") fermerVolet(); return; }
+  try { ACTIONS[b.dataset.act]?.(b); } catch (e){ message(e.message, true); }
+});
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Escape" && $("#volet").classList.contains("on")) fermerVolet();
+  if (ev.key === "Enter" && ev.target.matches("tr[data-act]")) ev.target.click();
+});
+
+const FORMULAIRES = {
+  "f-service"(f){
+    const nom = f.get("nom").trim();
+    if (!nom) throw new Error("Le nom du service est obligatoire.");
+    if (etat.services.some(s => s.nom.toLowerCase() === nom.toLowerCase())) throw new Error(`Le service « ${nom} » existe déjà.`);
+    etat.services.push({id: nouvelId(), nom});
+    return `Service « ${nom} » créé.`;
+  },
+  "f-agent"(f){
+    const matricule = f.get("matricule").trim();
+    if (etat.employes.some(e => e.matricule.toLowerCase() === matricule.toLowerCase())) throw new Error(`Le matricule « ${matricule} » existe déjà.`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.get("dateEmbauche"))) throw new Error("Date d'embauche invalide.");
+    const taux = nombre(f.get("tauxImpot"), "taux d'impôt") / 100;
+    if (taux > 1) throw new Error("Le taux d'impôt doit être entre 0 et 100 %.");
+    const e = {id: nouvelId(), matricule, nom: f.get("nom").trim().toUpperCase(),
+      prenom: f.get("prenom").trim().replace(/(^|[\s-])\S/g, c => c.toUpperCase()),
+      poste: f.get("poste").trim(), serviceId: +f.get("serviceId"), dateEmbauche: f.get("dateEmbauche"),
+      salaireBase: nombre(f.get("salaireBase"), "salaire"), tauxImpot: taux, actif: true};
+    etat.employes.push(e);
+    return `Agent ${e.prenom} ${e.nom} ajouté.`;
+  },
+  "f-modif"(f, form){
+    const e = employe(+form.dataset.id);
+    const taux = nombre(f.get("tauxImpot"), "taux d'impôt") / 100;
+    if (taux > 1) throw new Error("Le taux d'impôt doit être entre 0 et 100 %.");
+    Object.assign(e, {poste: f.get("poste").trim() || e.poste, serviceId: +f.get("serviceId"),
+      salaireBase: nombre(f.get("salaireBase"), "salaire"), tauxImpot: taux});
+    return "Fiche mise à jour. Pensez à recalculer la paie du mois.";
+  },
+  "f-variables"(f, form){
+    const id = +form.dataset.id;
+    etat.variables[cle(id, periode)] = {hs: nombre(f.get("hs"), "heures sup"), abs: nombre(f.get("abs"), "absences"), primes: nombre(f.get("primes"), "primes")};
+    return `Éléments de ${moisLisible(periode)} enregistrés.`;
+  },
+};
+
+document.addEventListener("submit", ev => {
+  const form = ev.target;
+  ev.preventDefault();               // on reste sur la page : c'est le script qui traite le formulaire
+  const traiter = FORMULAIRES[form.id];
+  if (!traiter) return;
+  try {
+    const texte = traiter(new FormData(form), form);
+    sauver();
+    message(texte);
+    afficher();
+    if (form.dataset.id) ficheAgent(+form.dataset.id);   // on rafraîchit la fiche ouverte
+  } catch (e){ message(e.message, true); }
+});
+
+document.addEventListener("change", async ev => {
+  if (ev.target.id === "periode"){
+    if (!ev.target.value) return;
+    periode = ev.target.value; afficher();
+    if ($("#volet").classList.contains("on")) fermerVolet();
+  }
+  if (ev.target.id === "f-restaurer" && ev.target.files[0]){
+    try {
+      const d = JSON.parse(await ev.target.files[0].text());
+      if (!Array.isArray(d.employes) || !Array.isArray(d.services) || !d.bulletins) throw new Error();
+      etat = Object.assign(vide(), d); sauver();
+      message(`Sauvegarde restaurée : ${d.employes.length} agent(s).`); afficher();
+    } catch { message("Ce fichier n'est pas une sauvegarde valide.", true); }
+    ev.target.value = "";
+  }
+});
+
+window.addEventListener("hashchange", () => { fermerVolet(); afficher(); window.scrollTo(0, 0); });
+
+// ===========================================================================
+// 7. DÉMARRAGE
+// ===========================================================================
+$("#periode").value = periode;
+
+async function demarrerDansClaude(){
+  // Publiée dans Claude : on garde les données dans le compte de la personne (privé).
+  $("#chargement").style.display = "flex";
+  const delai = new Promise(ok => setTimeout(() => ok(null), 10000));
+  const ouvrir = (async () => {
+    const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+    if (!db || !user) return null;
+    const ref = db.doc(`data/users/${await user.id()}/paie`);
+    let snap = await ref.get();
+    if (!snap.exists && snap.metadata?.fromCache){ await new Promise(ok => setTimeout(ok, 1500)); snap = await ref.get(); }
+    if (!snap.exists && snap.metadata?.fromCache) return null;     // on ne sait pas : on n'écrase rien
+    return {ref, data: snap.exists ? JSON.parse(JSON.stringify(snap.data())) : null};
+  })().catch(() => null);
+  const res = await Promise.race([ouvrir, delai]);
+  if (res){
+    mode = "compte"; docEnLigne = res.ref;
+    etat = res.data ? Object.assign(vide(), res.data) : vide();
+  } else {
+    etat = lireLocal() || vide();
+    message("Sauvegarde en ligne indisponible : les données restent dans ce navigateur.", true);
+  }
+  $("#chargement").style.display = "none";
+  afficher();
+  claude.use("downloads").then(d => { telechargeur = d; }).catch(() => {});
+}
+
+if (dansClaude) demarrerDansClaude();
+else { etat = lireLocal() || vide(); afficher(); }
+}
+</script>
+</body>
+</html>

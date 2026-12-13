@@ -3,6 +3,16 @@
 Petit logiciel en **Python** pour gérer le personnel d'une administration
 (services, agents) et calculer la **paie** (bulletins, cotisations, impôt, masse salariale).
 
+## ⭐ Le plus simple : `gestion-paie.html` (prêt à l'emploi)
+
+Double-cliquez sur le fichier **`gestion-paie.html`** : il s'ouvre dans votre navigateur
+(Chrome, Edge, Firefox, Safari). **Rien à installer**, pas de terminal.
+Il contient tout : agents, services, saisie du mois, calcul de la paie, bulletins
+imprimables, export Excel et sauvegarde. Les données restent dans votre navigateur :
+pensez à « Télécharger une sauvegarde » de temps en temps (onglet Sauvegarde).
+
+## Version Python (pour apprendre le code)
+
 Il faut Python 3.9 ou plus récent. Le menu dans le terminal fonctionne sans rien
 installer ; l'**interface web** et l'**export Excel** ont besoin de deux bibliothèques.
 
