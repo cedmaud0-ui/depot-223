@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}Gestion & paie{% endblock %} — Administration</title>
+  {# url_for('static', ...) donne l'adresse d'un fichier du dossier static/ #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {# Ce fichier est le « squelette » commun à toutes les pages.
+     Chaque page remplit les blocs {% block ... %} avec son propre contenu. #}
+  <header class="entete">
+    <a class="logo" href="{{ url_for('accueil') }}">Administration · Paie</a>
+    <nav>
+      <a href="{{ url_for('accueil') }}" class="{{ 'actif' if request.endpoint == 'accueil' }}">Tableau de bord</a>
+      <a href="{{ url_for('agents') }}" class="{{ 'actif' if request.endpoint in ('agents', 'fiche_agent') }}">Agents</a>
+      <a href="{{ url_for('paie') }}" class="{{ 'actif' if request.endpoint in ('paie', 'bulletin') }}">Paie</a>
+    </nav>
+  </header>
+
+  <main>
+    {# Messages « flash » : confirmations ou erreurs venant de l'action précédente #}
+    {% for categorie, message in get_flashed_messages(with_categories=true) %}
+      <div class="message {{ categorie }}">{{ message }}</div>
+    {% endfor %}
+
+    {% block contenu %}{% endblock %}
+  </main>
+
+  <footer>Taux de cotisation simplifiés, donnés à titre d'exemple : document sans valeur légale.</footer>
+</body>
+</html>

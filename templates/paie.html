@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titre %}Paie {{ periode }}{% endblock %}
+{% block contenu %}
+<div class="titre-page">
+  <h1>Paie — {{ periode | periode_lisible }}</h1>
+  <form method="get" class="en-ligne">
+    <input type="month" name="periode" value="{{ periode }}"><button>Afficher</button>
+  </form>
+</div>
+
+<section class="carte">
+  <div class="titre-section">
+    <form method="post" action="{{ url_for('lancer_paie', periode=periode) }}">
+      <button class="principal">{{ 'Recalculer' if bulletins else 'Lancer' }} la paie de tous les agents</button>
+    </form>
+    {% if bulletins %}
+      <a class="bouton" href="{{ url_for('export', periode=periode) }}">⬇ Exporter en Excel</a>
+    {% endif %}
+  </div>
+
+  {% if bulletins %}
+    <table>
+      <thead><tr><th>Agent</th><th>Service</th><th class="nombre">Brut</th><th class="nombre">Cotisations</th>
+        <th class="nombre">Impôt</th><th class="nombre">Net à payer</th><th class="nombre">Coût employeur</th><th></th></tr></thead>
+      <tbody>
+      {% for b in bulletins %}
+        <tr><td>{{ b.nom }} {{ b.prenom }}</td><td>{{ b.service or '-' }}</td>
+          <td class="nombre">{{ b.brut | euros }}</td><td class="nombre">{{ b.cotisations_salariales | euros }}</td>
+          <td class="nombre">{{ b.impot | euros }}</td><td class="nombre"><strong>{{ b.net_a_payer | euros }}</strong></td>
+          <td class="nombre">{{ b.cout_employeur | euros }}</td>
+          <td><a href="{{ url_for('bulletin', employe_id=b.employe_id, periode=periode) }}">Bulletin</a></td></tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr><td colspan="2">Total</td>
+        <td class="nombre">{{ bulletins | sum(attribute='brut') | euros }}</td>
+        <td class="nombre">{{ bulletins | sum(attribute='cotisations_salariales') | euros }}</td>
+        <td class="nombre">{{ bulletins | sum(attribute='impot') | euros }}</td>
+        <td class="nombre">{{ bulletins | sum(attribute='net_a_payer') | euros }}</td>
+        <td class="nombre">{{ bulletins | sum(attribute='cout_employeur') | euros }}</td><td></td></tr></tfoot>
+    </table>
+  {% else %}
+    <p>Aucun bulletin pour ce mois. Cliquez sur « Lancer la paie ».</p>
+  {% endif %}
+</section>
+{% endblock %}

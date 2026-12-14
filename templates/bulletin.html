@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titre %}Bulletin {{ e.matricule }} {{ periode }}{% endblock %}
+{% block contenu %}
+<div class="titre-page pas-impression">
+  <a href="{{ url_for('fiche_agent', employe_id=e.id, periode=periode) }}">← Retour à la fiche</a>
+  {# window.print() ouvre la fenêtre d'impression du navigateur (on peut y choisir « PDF ») #}
+  <button onclick="window.print()">🖨 Imprimer / PDF</button>
+</div>
+
+<article class="carte bulletin">
+  <header>
+    <h1>Bulletin de paie</h1>
+    <p>Période : <strong>{{ periode | periode_lisible }}</strong></p>
+  </header>
+
+  <div class="identite">
+    <div><span>Agent</span>{{ e.prenom }} {{ e.nom }} — matricule {{ e.matricule }}</div>
+    <div><span>Poste</span>{{ e.poste }}</div>
+    <div><span>Service</span>{{ e.service or '-' }}</div>
+    <div><span>Date d'embauche</span>{{ e.date_embauche }}</div>
+  </div>
+
+  <table>
+    <thead><tr><th>Libellé</th><th class="nombre">Base</th><th class="nombre">Taux</th><th class="nombre">Montant</th></tr></thead>
+    <tbody>
+      <tr><td>Salaire de base</td><td></td><td></td><td class="nombre">{{ r.salaire_base | euros }}</td></tr>
+      {% if r.prime_anciennete %}<tr><td>Prime d'ancienneté</td><td></td><td></td><td class="nombre">{{ r.prime_anciennete | euros }}</td></tr>{% endif %}
+      {% if r.primes %}<tr><td>Primes</td><td></td><td></td><td class="nombre">{{ r.primes | euros }}</td></tr>{% endif %}
+      {% if r.montant_heures_sup %}<tr><td>Heures supplémentaires (125 %)</td><td></td><td></td><td class="nombre">{{ r.montant_heures_sup | euros }}</td></tr>{% endif %}
+      {% if r.retenue_absences %}<tr><td>Retenue pour absence</td><td></td><td></td><td class="nombre">{{ (-r.retenue_absences) | euros }}</td></tr>{% endif %}
+      <tr class="sous-total"><td>Salaire brut</td><td></td><td></td><td class="nombre">{{ r.brut | euros }}</td></tr>
+
+      <tr class="rubrique"><td colspan="4">Cotisations salariales</td></tr>
+      {% for c in r.lignes_salariales %}
+        <tr><td>{{ c.libelle }}</td><td class="nombre">{{ c.base | euros }}</td>
+          <td class="nombre">{{ c.taux | pourcentage }}</td><td class="nombre">{{ (-c.montant) | euros }}</td></tr>
+      {% endfor %}
+      <tr class="sous-total"><td>Net avant impôt</td><td></td><td></td><td class="nombre">{{ r.net_avant_impot | euros }}</td></tr>
+      <tr><td>Impôt prélevé à la source</td><td class="nombre">{{ r.net_imposable | euros }}</td>
+        <td class="nombre">{{ e.taux_impot | pourcentage }}</td><td class="nombre">{{ (-r.impot) | euros }}</td></tr>
+    </tbody>
+    <tfoot><tr class="net"><td colspan="3">Net à payer</td><td class="nombre">{{ r.net_a_payer | euros }}</td></tr></tfoot>
+  </table>
+
+  <details>
+    <summary>Part employeur (pour information) — coût total : {{ r.cout_employeur | euros }}</summary>
+    <table>
+      {% for c in r.lignes_patronales %}
+        <tr><td>{{ c.libelle }}</td><td class="nombre">{{ c.base | euros }}</td>
+          <td class="nombre">{{ c.taux | pourcentage }}</td><td class="nombre">{{ c.montant | euros }}</td></tr>
+      {% endfor %}
+      <tr class="sous-total"><td colspan="3">Total cotisations patronales</td><td class="nombre">{{ r.total_cotisations_patronales | euros }}</td></tr>
+    </table>
+  </details>
+</article>
+{% endblock %}
